@@ -987,7 +987,26 @@ func newTLSConfig(getCert certs.GetCertificateFunc) *tls.Config {
 		tlsConfig.CipherSuites = crypto.TLSCiphersBackwardCompatible()
 	}
 	tlsConfig.CurvePreferences = crypto.TLSCurveIDs()
+
+	minVersion, err := tlsMinVersion(env.Get(envVuTLSMin, ""))
+	if err != nil {
+		logger.Fatal(err, "Unable to set up TLS")
+	}
+	tlsConfig.MinVersion = minVersion
 	return tlsConfig
+}
+
+// envVuTLSMin names the lowest TLS version the server accepts: "1.2" (also when unset) or "1.3".
+const envVuTLSMin = "VU_TLS_MIN"
+
+func tlsMinVersion(value string) (uint16, error) {
+	switch value {
+	case "", "1.2":
+		return tls.VersionTLS12, nil
+	case "1.3":
+		return tls.VersionTLS13, nil
+	}
+	return 0, errors.New(envVuTLSMin + " is neither 1.2 nor 1.3")
 }
 
 /////////// Types and functions for OpenID IAM testing

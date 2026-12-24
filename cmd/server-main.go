@@ -1017,7 +1017,7 @@ func serverMain(ctx *cli.Context) {
 				setConsoleSrv(srv)
 
 				go func() {
-					logger.FatalIf(newConsoleServerFn().Serve(), "Unable to initialize console server")
+					logger.FatalIf(serveConsole(newConsoleServerFn()), "Unable to initialize console server")
 				}()
 			})
 		}

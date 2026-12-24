@@ -21,11 +21,13 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/gob"
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"path"
@@ -292,6 +294,28 @@ func initConsoleServer() (*consoleapi.Server, error) {
 	}
 
 	return server, nil
+}
+
+// serveConsole serves the console. TLS 1.2 is built into the console module as its lowest version: with a higher one
+// asked for, its pages are served here with the TLS settings of the object store.
+func serveConsole(console *consoleapi.Server) error {
+	minVersion, err := tlsMinVersion(env.Get(envVuTLSMin, ""))
+	if err != nil {
+		return err
+	}
+	if !globalIsTLS || minVersion == tls.VersionTLS12 {
+		return console.Serve()
+	}
+	tlsConfig := newTLSConfig(globalTLSCerts.GetCertificate)
+	// a browser is not asked for a certificate of its own
+	tlsConfig.ClientAuth = tls.NoClientCert
+	server := &http.Server{
+		Addr:      net.JoinHostPort(console.Host, strconv.Itoa(console.TLSPort)),
+		Handler:   console.GetHandler(),
+		TLSConfig: tlsConfig,
+	}
+	server.SetKeepAlivesEnabled(false) // as the console module does
+	return server.ListenAndServeTLS("", "")
 }
 
 // Check for updates and print a notification message
